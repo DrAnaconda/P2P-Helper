@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P2P buy side</title>
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --ink: #1b1f24; --muted: #66707a; --line: #dde1e6;
+  --pass: #1a7f37; --review: #9a6700; --reject: #b42318; --accent: #0b63ce; --quote: #f6f8fa;
+  --hl-warn: #fde2e1; --hl-note: #fff1c2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1216; --panel: #171b21; --ink: #e6e9ed; --muted: #8b949e; --line: #2a3038;
+    --pass: #3fb950; --review: #d29922; --reject: #f85149; --accent: #4493f8; --quote: #1f242c;
+    --hl-warn: #4a1f1f; --hl-note: #3d3214;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  border-radius: 6px; padding: 3px 9px; }
+button:hover { border-color: var(--accent); }
+button.on { background: var(--pass); border-color: var(--pass); color: #fff; }
+input, select { font: inherit; padding: 4px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
+a { color: var(--accent); }
+header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line);
+  padding: 10px 16px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+header h1 { font-size: 15px; margin: 0; }
+.sub { color: var(--muted); font-size: 12.5px; }
+.wrap { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; padding: 16px; max-width: 1400px; margin: 0 auto; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.box h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.field { display: grid; grid-template-columns: 1fr 120px; gap: 6px; align-items: center; margin: 6px 0; }
+.field label { color: var(--muted); font-size: 13px; }
+.field input { width: 100%; }
+.methods { max-height: 300px; overflow: auto; font-size: 13px; padding-right: 10px; }
+@media (max-width: 860px) { .methods { max-height: 150px; } .legendbox { display: none; } }
+.methods label { display: flex; gap: 6px; align-items: center; padding: 1px 0; }
+.methods .n { margin-left: auto; color: var(--muted); font-size: 12px; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tabs button.sel { border-color: var(--accent); color: var(--accent); }
+.ad { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.ad.new { border-left: 3px solid var(--accent); }
+.top { display: flex; gap: 10px 14px; align-items: baseline; flex-wrap: wrap; }
+.price { font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.down { color: var(--pass); font-size: 12.5px; } .up { color: var(--reject); font-size: 12.5px; }
+.amt { font-variant-numeric: tabular-nums; }
+.chip { display: inline-block; font-size: 11.5px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.chip.mine { border-color: var(--accent); color: var(--accent); }
+.chip.bad { border-color: var(--reject); color: var(--reject); }
+.chip.warn { border-color: var(--review); color: var(--review); }
+.chip.good { border-color: var(--pass); color: var(--pass); }
+.meta { display: flex; gap: 6px 10px; flex-wrap: wrap; align-items: center; margin-top: 4px; font-size: 12.5px; color: var(--muted); }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--quote); border-radius: 8px; padding: 8px 10px; margin-top: 8px; font-size: 13px; }
+.text.clip { max-height: 7.5em; overflow: hidden; cursor: pointer; position: relative; }
+mark.w { background: var(--hl-warn); color: inherit; border-radius: 3px; padding: 0 1px; }
+mark.n { background: var(--hl-note); color: inherit; border-radius: 3px; padding: 0 1px; }
+.acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.acts a { margin-left: auto; }
+.notes { font-size: 12.5px; margin-top: 6px; color: var(--muted); }
+.notes b { color: var(--review); font-weight: 600; }
+.err { color: var(--reject); font-size: 12.5px; }
+.empty { color: var(--muted); padding: 24px; text-align: center; }
+.legend { font-size: 12px; color: var(--muted); line-height: 1.7; }
+</style>
+</head>
+<body>
+<header>
+  <a id="back" href="./">← Feed</a>
+  <h1>Buy side <span class="sub">ads where you buy <span class="asset">USDT</span>, cheapest first, no model: you read the conditions</span></h1>
+  <button id="onoff" title="Scan the buy side. Independent of ARM on the feed; both share one Binance rate.">OFF</button>
+  <span id="status" class="sub"></span>
+</header>
+<div class="wrap">
+  <div class="col">
+    <div class="box">
+      <h2>What you want</h2>
+      <div class="field"><label for="amount">Amount, <span class="fiat">UAH</span></label><input id="amount" type="number" min="0" step="100" placeholder="any"></div>
+      <div class="field"><label for="pmax">Max price</label><input id="pmax" type="number" min="0" step="0.01" placeholder="no cap"></div>
+      <p class="legend">The ad must accept your amount: min ≤ amount ≤ its max, and the max is capped by what the seller still has.
+        The scan stops at the first page above the max price.</p>
+    </div>
+    <div class="box">
+      <h2>Payment methods <span class="sub" id="pmcount"></span></h2>
+      <div class="methods" id="methods"></div>
+      <p class="legend">None ticked = any.</p>
+    </div>
+    <div class="box">
+      <h2>Scan</h2>
+      <div class="field"><label for="pause">Pause between scans, s</label><input id="pause" type="number" min="5" step="5"></div>
+      <div class="field"><label for="refresh">Re-read texts, min</label><input id="refresh" type="number" min="0" step="10"></div>
+      <div class="legend" id="counts"></div>
+      <div class="err" id="errors"></div>
+    </div>
+    <div class="box legend legendbox">
+      <h2>Highlights</h2>
+      <mark class="w">red</mark>: where your money goes or what you are told to write (trusted persons, new card, payment purpose, % kept back, overpayments, FOP).<br>
+      <mark class="n">yellow</mark>: what you must do (receipt, name match, fee, rounding).
+    </div>
+  </div>
+  <div class="col">
+    <div class="tabs">
+      <button data-show="wanted" class="sel">Wanted</button>
+      <button data-show="hidden">Hidden</button>
+      <button data-show="all">All alive</button>
+      <span class="sub" id="shown"></span>
+    </div>
+    <div id="list" class="col"></div>
+  </div>
+</div>
+<script>
+const TOKEN = new URLSearchParams(location.search).get("token") || "";
+const tq = (u) => TOKEN ? u + (u.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(TOKEN) : u;
+if (TOKEN) document.getElementById("back").href = tq("./");
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const num = (v, d = 0) => v == null || v === "" || isNaN(+v) ? "?" : (+v).toLocaleString("uk-UA", {maximumFractionDigits: d});
+const ago = (t) => { const s = Date.now() / 1000 - t; return s < 90 ? Math.round(s) + "s" : s < 5400 ? Math.round(s / 60) + "m" : s < 172800 ? Math.round(s / 3600) + "h" : Math.round(s / 86400) + "d"; };
+
+async function api(path, body) {
+  const res = await fetch(tq(path), body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || res.statusText);
+  return out;
+}
+
+// Highlights. Patterns from reading the buy-side market (2026-11-27): red = where the money goes
+// or what you are told to write; yellow = what you must do. Matched on the raw text, escaped per piece.
+// The `u` flag and \p{L} are required: without them \w and \b know only Latin letters, and the
+// Cyrillic alternatives silently matched nothing ("від третіх осіб", "нову карту", "ТОВ").
+const WARN = /(?<![\p{L}\p{N}])(?:довірен[\p{L}\p{M}ʼ'’]*|трет[\p{L}\p{M}ʼ'’]*\s+(?:ос|лиц)[\p{L}\p{M}ʼ'’]*|(?:від|от)\s+3\S*\s?(?:ос|лиц)[\p{L}\p{M}ʼ'’]*|друз[\p{L}\p{M}ʼ'’]*|знайом[\p{L}\p{M}ʼ'’]*|призначенн[\p{L}\p{M}ʼ'’]*|назначени[\p{L}\p{M}ʼ'’]*|за\s+(?:інформаційні\s+)?послуги|нов[\p{L}\p{M}ʼ'’]*\s+карт[\p{L}\p{M}ʼ'’]*|кож(?:ен|ного)\s+ордер[\p{L}\p{M}ʼ'’]*|попередн[\p{L}\p{M}ʼ'’]*\s+карт[\p{L}\p{M}ʼ'’]*|стар[\p{L}\p{M}ʼ'’]*\s+карт[\p{L}\p{M}ʼ'’]*|переплат[\p{L}\p{M}ʼ'’]*|помилков[\p{L}\p{M}ʼ'’]*|не\s+поверта[\p{L}\p{M}ʼ'’]*|фоп|тов|крипт[\p{L}\p{M}ʼ'’]*|бінанс[\p{L}\p{M}ʼ'’]*|binance)(?![\p{L}\p{N}])|-?\d{1,2}\s?%/giu;
+const NOTE = /(?<![\p{L}\p{N}])(?:квитанц[\p{L}\p{M}ʼ'’]*|скрін[\p{L}\p{M}ʼ'’]*|скрин[\p{L}\p{M}ʼ'’]*|pdf|співпад[\p{L}\p{M}ʼ'’]*|збіга[\p{L}\p{M}ʼ'’]*|однофаміл[\p{L}\p{M}ʼ'’]*|однофамил[\p{L}\p{M}ʼ'’]*|прізвищ[\p{L}\p{M}ʼ'’]*|коміс[\p{L}\p{M}ʼ'’]*|комис[\p{L}\p{M}ʼ'’]*|копій[\p{L}\p{M}ʼ'’]*|копе[\p{L}\p{M}ʼ'’]*|округл[\p{L}\p{M}ʼ'’]*|ощад[\p{L}\p{M}ʼ'’]*|nova\s?pay|новап[\p{L}\p{M}ʼ'’]*|термінал[\p{L}\p{M}ʼ'’]*|терминал[\p{L}\p{M}ʼ'’]*)(?![\p{L}\p{N}])/giu;
+function highlight(text) {
+  const marks = [];
+  for (const [re, cls] of [[WARN, "w"], [NOTE, "n"]]) {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(text))) { marks.push([m.index, m.index + m[0].length, cls]); if (!m[0].length) re.lastIndex++; }
+  }
+  marks.sort((a, b) => a[0] - b[0] || (a[2] === "w" ? -1 : 1));
+  let out = "", at = 0;
+  for (const [start, end, cls] of marks) {
+    if (start < at) continue;  // overlapping: the first (red wins a tie) keeps it
+    out += esc(text.slice(at, start)) + `<mark class="${cls}">${esc(text.slice(start, end))}</mark>`;
+    at = end;
+  }
+  return out + esc(text.slice(at));
+}
+
+let state = null, show = "wanted", openTexts = new Set(), editing = false;
+
+function adHtml(item) {
+  const ad = item.ad, s = state.settings, mine = new Set(s.pay_methods);
+  const move = item.prev_price == null ? "" : item.price < item.prev_price
+    ? `<span class="down">▼ from ${num(item.prev_price, 2)}</span>` : `<span class="up">▲ from ${num(item.prev_price, 2)}</span>`;
+  const isNew = Date.now() / 1000 - item.first_seen < 900;
+  const capped = item.max_effective != null && +ad.max_fiat > item.max_effective + 1;
+  const ss = item.sell_side, chips = [];
+  if (ad.user_type === "merchant") chips.push(`<span class="chip good">merchant</span>`);
+  if (ss.mark === "blocked") chips.push(`<span class="chip bad" title="Blocked by you on the sell side">blocked (sell side)</span>`);
+  if (ss.mark === "flagged") chips.push(`<span class="chip bad" title="A bait-rate case on the sell side">bait flag</span>`);
+  if (ss.muted) chips.push(`<span class="chip warn">muted on sell side</span>`);
+  if (ss.promoted) chips.push(`<span class="chip good">promoted on sell side</span>`);
+  if (item.hidden) chips.push(`<span class="chip warn">${esc(item.hidden)}</span>`);
+  if (item.miss) chips.push(`<span class="chip">outside: ${esc(item.miss)}</span>`);
+  const methods = (ad.pay_methods || []).map((m) => `<span class="chip ${mine.has(m) ? "mine" : ""}">${esc(m)}</span>`).join(" ");
+  const tags = (ad.tags || []).map((t) => `<span class="chip">${esc(t)}</span>`).join(" ");
+  const reqs = [];
+  if (ad.buyer_reg_days_min > 0) reqs.push(`your account ≥ ${ad.buyer_reg_days_min} days`);
+  if (ad.pay_time_limit_min) reqs.push(`pay within ${ad.pay_time_limit_min} min`);
+  const text = ad.description == null ? `<div class="text sub">text not fetched yet</div>`
+    : ad.description === "" ? `<div class="text sub">no description</div>`
+    : `<div class="text ${openTexts.has(item.adv_no) ? "" : "clip"}" data-adv="${esc(item.adv_no)}" title="click to expand">${highlight(ad.description)}</div>`;
+  const notes = ss.notes.length ? `<div class="notes">${ss.notes.map((n) => `<b>${n.kind === "contradiction" ? "contradiction" : "note"}:</b> ${esc(n.text)}`).join(" · ")}</div>` : "";
+  const hideBtn = item.hidden
+    ? `<button data-act="unhide" data-adv="${esc(item.adv_no)}" data-sid="${esc(ad.advertiser_id)}">Unhide</button>`
+    : `<button data-act="hide" data-adv="${esc(item.adv_no)}" title="Until its price drops below ${num(item.price, 2)}">Hide ad</button>
+       <button data-act="hide_seller" data-sid="${esc(ad.advertiser_id)}" data-secs="86400">Hide seller 1 day</button>
+       <button data-act="hide_seller" data-sid="${esc(ad.advertiser_id)}" data-secs="604800">1 week</button>`;
+  return `<div class="ad ${isNew ? "new" : ""}">
+    <div class="top">
+      <span class="price">${num(item.price, 2)}</span>${move}
+      <span class="amt">${num(ad.min_fiat)} – ${num(capped ? item.max_effective : ad.max_fiat)} <span class="fiat">${esc(state.market.fiat)}</span>${capped ? ` <span class="sub" title="The ad says ${num(ad.max_fiat)}, but the seller has only ${num(ad.available, 2)} ${esc(state.market.asset)} left">(stock-capped)</span>` : ""}</span>
+      <span class="sub">${num(ad.available, 2)} ${esc(state.market.asset)} left</span>
+      ${isNew ? `<span class="chip mine">new ${ago(item.first_seen)}</span>` : `<span class="sub">seen ${ago(item.first_seen)}</span>`}
+    </div>
+    <div class="meta">
+      <a href="${esc(ad.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(ad.advertiser)}</b></a>
+      ${chips.join(" ")}
+      <span>${num(ad.month_orders)} orders / 30d</span>
+      <span>${ad.month_finish_rate == null ? "?" : Math.round(ad.month_finish_rate * 100)}% done</span>
+      <span>${ad.positive_rate == null ? "?" : Math.round(ad.positive_rate * 100)}% positive</span>
+      ${reqs.length ? `<span>${reqs.join(", ")}</span>` : ""}
+    </div>
+    <div class="meta">${methods} ${tags}</div>
+    ${text}${notes}
+    <div class="acts">${hideBtn}<a href="${esc(ad.url)}" target="_blank" rel="noopener noreferrer">open on Binance ↗</a></div>
+  </div>`;
+}
+
+function render() {
+  const s = state.settings, c = state.counts, st = state.stat;
+  for (const el of document.querySelectorAll(".asset")) el.textContent = state.market.asset;
+  for (const el of document.querySelectorAll(".fiat")) el.textContent = state.market.fiat;
+  $("onoff").textContent = s.on ? "ON" : "OFF";
+  $("onoff").classList.toggle("on", s.on);
+  const scan = st.page ? `scanning page ${st.page}/${st.pages}` : st.last_scan_at ? `last scan ${ago(st.last_scan_at)} ago (${st.last_scan_s}s)` : "no scan yet";
+  $("status").textContent = s.on ? `${scan}${st.cut_at ? `, stopped at ${st.cut_at}` : ""} · ${st.texts} texts read` : "off: nothing is fetched";
+  if (!editing) {
+    $("amount").value = s.amount || "";
+    $("pmax").value = s.price_max || "";
+    $("pause").value = s.scan_pause_s;
+    $("refresh").value = s.text_refresh_min;
+  }
+  const mine = new Set(s.pay_methods);
+  const list = state.pay_methods.slice();
+  for (const m of mine) if (!list.some((x) => x.name === m)) list.push({name: m, ads: 0});
+  $("methods").innerHTML = list.map((m) => `<label><input type="checkbox" data-pm="${esc(m.name)}" ${mine.has(m.name) ? "checked" : ""}>${esc(m.name)}<span class="n">${m.ads}</span></label>`).join("");
+  $("pmcount").textContent = mine.size ? `${mine.size} ticked` : "";
+  $("counts").innerHTML = `${c.alive} alive · ${c.wanted} wanted · ${c.hidden} hidden${c.no_text ? ` · ${c.no_text} texts pending` : ""}`;
+  $("errors").textContent = (st.errors || []).slice(-2).map((e) => `${ago(e.at)} ago: ${e.msg}`).join("\n");
+  $("shown").textContent = `${state.ads.length} shown`;
+  $("list").innerHTML = state.ads.length ? state.ads.map(adHtml).join("")
+    : `<div class="empty">${s.on ? (c.alive ? "Nothing fits. Widen the amount, price or methods." : "Waiting for the first scan…") : "Turn the scan ON to fetch the buy side."}</div>`;
+}
+
+async function load() {
+  try { state = await api(`api/buy?show=${show}`); render(); }
+  catch (e) { $("status").textContent = "error: " + e.message; }
+}
+
+async function save(patch) {
+  try { await api("api/buy/settings", patch); } catch (e) { alert(e.message); }
+  load();
+}
+
+$("onoff").onclick = () => save({on: !state.settings.on});
+for (const [id, key] of [["amount", "amount"], ["pmax", "price_max"], ["pause", "scan_pause_s"], ["refresh", "text_refresh_min"]]) {
+  const el = $(id);
+  el.onfocus = () => { editing = true; };
+  el.onblur = () => { editing = false; };
+  el.onchange = () => save({[key]: el.value === "" ? 0 : +el.value});
+}
+$("methods").onchange = (ev) => {
+  if (!ev.target.dataset.pm) return;
+  save({pay_methods: [...document.querySelectorAll("#methods input:checked")].map((x) => x.dataset.pm)});
+};
+for (const b of document.querySelectorAll(".tabs button")) {
+  b.onclick = () => {
+    show = b.dataset.show;
+    for (const x of document.querySelectorAll(".tabs button")) x.classList.toggle("sel", x === b);
+    load();
+  };
+}
+$("list").onclick = async (ev) => {
+  const t = ev.target.closest(".text[data-adv]");
+  if (t) {
+    const adv = t.dataset.adv;
+    openTexts.has(adv) ? openTexts.delete(adv) : openTexts.add(adv);
+    t.classList.toggle("clip");
+    return;
+  }
+  const b = ev.target.closest("button[data-act]");
+  if (!b) return;
+  const body = {kind: b.dataset.act, adv_no: b.dataset.adv || null, seller_id: b.dataset.sid || null, secs: b.dataset.secs ? +b.dataset.secs : null};
+  if (body.kind === "unhide" && !body.adv_no) body.adv_no = null;
+  try { await api("api/buy/action", body); } catch (e) { alert(e.message); }
+  if (body.kind === "unhide" && b.dataset.sid) await api("api/buy/action", {kind: "unhide", seller_id: b.dataset.sid}).catch(() => {});
+  load();
+};
+load();
+setInterval(() => { if (!document.hidden && !window.getSelection().toString()) load(); }, 5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Telegram Bot API service",
+    "enabled": false,
+    "url": "https://notifier.example/api/Telegram",
+    "method": "POST",
+    "headers": [
+      {
+        "name": "Authorization",
+        "value": "{{secret.telegram_bot}}"
+      },
+      {
+        "name": "Content-Type",
+        "value": "application/json"
+      }
+    ],
+    "template": {
+      "textMessage": "{{summary|trunc:3800}}"
+    },
+    "groups": [
+      "pass",
+      "review"
+    ],
+    "min_gap_s": 2
+  }
+]

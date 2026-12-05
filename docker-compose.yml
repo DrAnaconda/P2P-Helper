@@ -1,0 +1,31 @@
+# p2p-watch: poller + review UI. `docker compose up -d --build`, then http://<host>:${P2P_PORT:-8091}/
+# The model runs elsewhere (P2P_OLLAMA in .env); this stack only needs to reach it and Binance.
+services:
+  p2p-watch:
+    build: .
+    image: p2p-watch:latest
+    container_name: p2p-watch
+    restart: unless-stopped
+    ports:
+      - "${P2P_BIND:-127.0.0.1}:${P2P_PORT:-8091}:8000"
+    # every value comes from .env (git-ignored; copy .env.example): no addresses in the repo.
+    # env_file passes the rest of .env in too (P2P_SECRET_*, P2P_SEED_CACHE, P2P_THINK); the
+    # `environment` block below still wins for the keys it names, with its defaults.
+    env_file:
+      - path: .env
+        required: false
+    # lets P2P_OLLAMA=http://host.docker.internal:11434 reach an ollama on the docker host itself
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      P2P_OLLAMA: ${P2P_OLLAMA:?set P2P_OLLAMA in .env, see .env.example}
+      P2P_MODEL: ${P2P_MODEL:-gemma4:e4b}
+      P2P_ASSET: ${P2P_ASSET:-USDT}
+      P2P_FIAT: ${P2P_FIAT:-UAH}
+      P2P_FIAT_NAME: ${P2P_FIAT_NAME:-hryvnia}
+      # set it to require ?token=<value> on the UI and the API (anyone on the LAN can arm it otherwise)
+      P2P_TOKEN: ${P2P_TOKEN:-}
+    volumes:
+      - p2p-data:/data
+volumes:
+  p2p-data:

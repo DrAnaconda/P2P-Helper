@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+cache/
+records/
+*.tmp
+eval/
+.env
+# local only: real addresses and real sellers
+integrations.seed.json
+labels.json
+sellers.json
+# hand-written review notes on ads
+.annotations/

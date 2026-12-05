@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P2P integrations</title>
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --ink: #1b1f24; --muted: #66707a; --line: #dde1e6;
+  --pass: #1a7f37; --review: #9a6700; --reject: #b42318; --accent: #0b63ce; --quote: #f6f8fa;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1216; --panel: #171b21; --ink: #e6e9ed; --muted: #8b949e; --line: #2a3038;
+    --pass: #3fb950; --review: #d29922; --reject: #f85149; --accent: #4493f8; --quote: #1f242c;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  border-radius: 6px; padding: 3px 9px; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.danger:hover { border-color: var(--reject); color: var(--reject); }
+input, select, textarea { font: inherit; padding: 4px 7px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--ink); }
+textarea { font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; width: 100%; min-height: 220px; resize: vertical; }
+a { color: var(--accent); }
+header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line);
+  padding: 10px 16px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+header h1 { font-size: 15px; margin: 0; }
+.sub { color: var(--muted); font-size: 12.5px; }
+.wrap { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; padding: 16px; max-width: 1400px; margin: 0 auto; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.box h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ilist .it { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.ilist .it:hover { background: var(--quote); }
+.ilist .it.sel { background: var(--quote); outline: 1px solid var(--accent); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); flex: none; }
+.dot.on { background: var(--pass); }
+.ilist .n { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.form { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+.form > label { color: var(--muted); font-size: 13px; }
+.url { display: flex; gap: 6px; } .url input { flex: 1; min-width: 0; }
+.hdr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 6px; margin-bottom: 6px; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+@media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
+pre { background: var(--quote); border-radius: 8px; padding: 10px; margin: 0; font-size: 12.5px; white-space: pre-wrap;
+  overflow-wrap: anywhere; max-height: 420px; overflow: auto; }
+.err { color: var(--reject); font-size: 13px; white-space: pre-wrap; }
+.ok { color: var(--pass); }
+.vars { max-height: 360px; overflow: auto; font-size: 12.5px; }
+.vars div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px; padding: 2px 4px; border-radius: 4px; cursor: pointer; }
+.vars div:hover { background: var(--quote); }
+.vars code { color: var(--accent); overflow-wrap: anywhere; }
+.vars span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+td.e { color: var(--reject); overflow-wrap: anywhere; }
+.st-sent, .st-test { color: var(--pass); } .st-failed { color: var(--reject); } .st-queued { color: var(--review); }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+.sec { display: flex; gap: 6px; align-items: center; margin: 4px 0; flex-wrap: wrap; }
+.sec input { flex: 1; min-width: 140px; }
+#toast { position: fixed; bottom: 16px; right: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 12px; display: none; max-width: 420px; box-shadow: 0 4px 16px rgba(0,0,0,.15); }
+</style>
+</head>
+<body>
+<header>
+  <a id="back" href="./">← Feed</a>
+  <h1>Integrations <span class="sub">every new PASS / REVIEW card that passes your filters goes to each enabled target</span></h1>
+</header>
+
+<div class="wrap">
+  <div class="col">
+    <div class="box">
+      <h2>Targets</h2>
+      <div class="ilist" id="ilist"></div>
+      <div class="actions" style="margin-top:8px"><button id="new">+ New webhook</button></div>
+      <p class="hint" id="stat"></p>
+    </div>
+    <div class="box">
+      <h2>How it sends</h2>
+      <p class="hint">Once per ad, text and group: a new card, the same ad after its text changes, or a move from review to pass.
+        A price change alone sends nothing. Only while armed.</p>
+      <p class="hint">Turning a target on does not send the cards already showing; they are marked "baseline". Use Test to send one.</p>
+      <p class="hint">Failures retry after 5 s, 30 s, 2 min. A 4xx other than 429 is not retried.</p>
+    </div>
+  </div>
+
+  <div class="col" id="editor" hidden>
+    <div class="box">
+      <h2 id="etitle">Target</h2>
+      <div class="form">
+        <label>Name</label><input id="f-name">
+        <label>Enabled</label><label style="color:inherit"><input type="checkbox" id="f-enabled"> send new cards</label>
+        <label>Target</label>
+        <div class="url">
+          <select id="f-method"><option>POST</option><option>PUT</option><option>PATCH</option><option>GET</option></select>
+          <input id="f-url" placeholder="https://…">
+        </div>
+        <label>Groups</label>
+        <div><label><input type="checkbox" class="f-group" value="pass"> pass</label>
+          <label style="margin-left:12px"><input type="checkbox" class="f-group" value="review"> review</label></div>
+        <label>Min gap, s</label><div><input id="f-gap" type="number" min="0" step="0.5" style="width:90px">
+          <span class="sub">between two sends to this target</span></div>
+        <label style="align-self:start;padding-top:4px">Headers</label>
+        <div><div id="f-headers"></div><button id="addh">+ header</button>
+          <p class="hint">Values are templates too. Put keys in a secret: <code>{{secret.NAME}}</code>.</p></div>
+      </div>
+    </div>
+
+    <div class="split">
+      <div class="box">
+        <h2>Body template (JSON)</h2>
+        <textarea id="f-template" spellcheck="false"></textarea>
+        <p class="hint"><code>"{{price}}"</code> alone in a string keeps the type (number, list);
+          inside text it is interpolated. Filters: <code>|trunc:3800</code> <code>|fixed:2</code> <code>|join:, </code>
+          <code>|upper</code> <code>|lower</code> <code>|json</code> <code>|default:-</code> <code>|date</code>.
+          Click a variable to insert it.</p>
+      </div>
+      <div class="box">
+        <h2>Preview <span class="sub" id="psample"></span></h2>
+        <div id="perr" class="err"></div>
+        <pre id="preview"></pre>
+      </div>
+    </div>
+
+    <div class="split">
+      <div class="box">
+        <h2>Variables</h2>
+        <div class="vars" id="vars"></div>
+      </div>
+      <div class="box">
+        <h2>Secrets used</h2>
+        <div id="secrets"></div>
+        <p class="hint">Resolved at send time from env <code>P2P_SECRET_&lt;NAME&gt;</code>, then the file
+          <code>/data/secrets/&lt;name&gt;</code>, then a value saved here. Saved values are never shown again.</p>
+      </div>
+    </div>
+
+    <div class="box">
+      <div class="actions">
+        <button class="primary" id="save">Save</button>
+        <button id="test">Test: send the top card now</button>
+        <button class="danger" id="del">Delete</button>
+        <span id="msg"></span>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>Last deliveries</h2>
+      <table><thead><tr><th>when</th><th>status</th><th>seller</th><th>price</th><th>group</th><th>code</th><th>tries</th><th>error</th></tr></thead>
+        <tbody id="dlv"></tbody></table>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const TOKEN = new URLSearchParams(location.search).get("token") || "";
+const tq = (u) => u + (u.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(TOKEN);
+if (TOKEN) $("back").href = tq("./");
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const when = (t) => t ? new Date(t * 1000).toLocaleString() : "";
+
+async function api(path, body, method) {
+  const opts = { method: method || (body === undefined ? "GET" : "POST") };
+  if (body !== undefined) { opts.headers = { "Content-Type": "application/json" }; opts.body = JSON.stringify(body); }
+  const response = await fetch(tq(path), opts);
+  const reply = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(reply.error || reply.detail || response.status);
+  return reply;
+}
+function toast(text, bad) {
+  const box = $("toast"); box.textContent = text; box.style.display = "block"; box.style.color = bad ? "var(--reject)" : "";
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => (box.style.display = "none"), 4000);
+}
+
+let list = [], current = null, dirty = false;
+
+async function load(selectId) {
+  const response = await api("/api/integrations");
+  list = response.integrations;
+  $("stat").textContent = `sent ${response.stat.sent} · failed ${response.stat.failed} · in queue ${response.stat.queued} (since start)`;
+  renderList();
+  const id = selectId ?? current?.id ?? list[0]?.id;
+  const integ = list.find((item) => item.id === id);
+  if (integ && (!dirty || selectId !== undefined)) edit(integ);
+}
+
+function renderList() {
+  $("ilist").innerHTML = list.length ? list.map((integ) => {
+    const counts = integ.counts || {};
+    return `<div class="it ${current && current.id === integ.id ? "sel" : ""}" data-id="${integ.id}">
+      <span class="dot ${integ.enabled ? "on" : ""}"></span><span>${esc(integ.name)}</span>
+      <span class="n">${counts.sent || 0} sent${counts.failed ? ` · ${counts.failed} failed` : ""}</span></div>`;
+  }).join("") : `<div class="sub">none yet</div>`;
+  document.querySelectorAll(".ilist .it").forEach((row) => row.onclick = () => {
+    if (dirty && !confirm("Drop unsaved changes?")) return;
+    dirty = false; edit(list.find((item) => item.id === +row.dataset.id));
+  });
+}
+
+function headerRow(header) {
+  const row = document.createElement("div"); row.className = "hdr";
+  row.innerHTML = `<input class="hn" placeholder="Header" value="${esc(header.name)}"><input class="hv" placeholder="value or {{secret.name}}" value="${esc(header.value)}"><button title="remove">×</button>`;
+  row.querySelector("button").onclick = () => { row.remove(); changed(); };
+  row.querySelectorAll("input").forEach((input) => input.oninput = changed);
+  $("f-headers").appendChild(row);
+}
+
+function edit(integ) {
+  current = integ; dirty = false;
+  $("editor").hidden = false;
+  $("etitle").textContent = integ.id ? `Target #${integ.id}` : "New target (not saved)";
+  $("f-name").value = integ.name; $("f-enabled").checked = integ.enabled; $("f-method").value = integ.method;
+  $("f-url").value = integ.url; $("f-gap").value = integ.min_gap_s;
+  document.querySelectorAll(".f-group").forEach((checkbox) => checkbox.checked = (integ.groups || []).includes(checkbox.value));
+  $("f-headers").innerHTML = ""; (integ.headers || []).forEach(headerRow);
+  $("f-template").value = integ.template;
+  $("del").hidden = !integ.id; $("test").hidden = !integ.id;
+  $("msg").textContent = "";
+  renderList(); renderSecrets(integ.secrets || {}); preview(); deliveries();
+}
+
+function form() {
+  return {
+    id: current?.id, name: $("f-name").value, enabled: $("f-enabled").checked, method: $("f-method").value,
+    url: $("f-url").value.trim(), min_gap_s: +$("f-gap").value || 0,
+    groups: [...document.querySelectorAll(".f-group:checked")].map((checkbox) => checkbox.value),
+    headers: [...document.querySelectorAll("#f-headers .hdr")].map((row) => ({ name: row.querySelector(".hn").value, value: row.querySelector(".hv").value })),
+    template: $("f-template").value,
+  };
+}
+
+function changed() { dirty = true; $("msg").textContent = "unsaved"; clearTimeout(changed.timer); changed.timer = setTimeout(preview, 350); }
+["f-name", "f-url", "f-gap", "f-template"].forEach((id) => $(id).addEventListener("input", changed));
+["f-enabled", "f-method"].forEach((id) => $(id).addEventListener("change", changed));
+document.querySelectorAll(".f-group").forEach((checkbox) => checkbox.addEventListener("change", changed));
+
+async function preview() {
+  const config = form();
+  let bad = "";
+  try { JSON.parse(config.template); } catch (error) { bad = "template is not valid JSON: " + error.message; }
+  if (bad) { $("perr").textContent = bad; return; }
+  try {
+    const result = await api("/api/integrations/preview", config);
+    $("perr").textContent = result.error || "";
+    $("psample").textContent = "· " + result.sample;
+    if (!result.error) {
+      const headerLines = Object.entries(result.headers || {}).map(([key, variable]) => `${key}: ${variable}`).join("\n");
+      $("preview").textContent = `${config.method} ${result.url}\n${headerLines}\n\n${JSON.stringify(result.body, null, 2)}`;
+    }
+    $("vars").innerHTML = result.vars.map((variable) => `<div data-p="${esc(variable.path)}"><code>${esc(variable.path)}</code><span title="${esc(variable.sample)}">${esc(variable.sample)}</span></div>`).join("");
+    document.querySelectorAll(".vars div").forEach((row) => row.onclick = () => insert(`{{${row.dataset.p}}}`));
+    const used = [...(config.template + JSON.stringify(config.headers) + config.url).matchAll(/\{\{\s*secret\.([A-Za-z0-9_\-]+)/g)].map((match) => match[1]);
+    const known = Object.fromEntries(list.flatMap((item) => Object.entries(item.secrets || {})));
+    renderSecrets(Object.fromEntries([...new Set(used)].map((name) => [name, known[name] ?? null])));
+  } catch (error) { $("perr").textContent = error.message; }
+}
+
+function insert(text) {
+  const area = $("f-template"), start = area.selectionStart, end = area.selectionEnd;
+  area.value = area.value.slice(0, start) + text + area.value.slice(end);
+  area.focus(); area.selectionStart = area.selectionEnd = start + text.length; changed();
+}
+
+function renderSecrets(map) {
+  const names = Object.keys(map);
+  $("secrets").innerHTML = names.length ? names.map((name) => `<div class="sec">
+      <code>${esc(name)}</code> ${map[name] === true ? `<span class="ok">✓ set</span>` : map[name] === false ? `<span class="err">missing</span>` : `<span class="sub">save to check</span>`}
+      <input type="password" placeholder="new value (leave empty to keep)" data-n="${esc(name)}" autocomplete="off">
+      <button data-n="${esc(name)}">Set</button></div>`).join("") : `<div class="sub">none</div>`;
+  $("secrets").querySelectorAll("button").forEach((button) => button.onclick = async () => {
+    const input = $("secrets").querySelector(`input[data-n="${button.dataset.n}"]`);
+    if (!input.value) return toast("type a value first", true);
+    try { await api("/api/secrets", { name: button.dataset.n, value: input.value }); input.value = ""; toast(`secret ${button.dataset.n} saved`); await load(current?.id); }
+    catch (error) { toast(error.message, true); }
+  });
+}
+
+async function deliveries() {
+  if (!current?.id) { $("dlv").innerHTML = ""; return; }
+  const rows = await api(`/api/integrations/${current.id}/deliveries`);
+  $("dlv").innerHTML = rows.length ? rows.map((delivery) => `<tr><td>${when(delivery.at)}</td><td class="st-${delivery.status}">${delivery.status}</td>
+    <td>${esc(delivery.nick || delivery.adv_no)}</td><td>${delivery.price ?? ""}</td><td>${esc(delivery.bucket)}</td><td>${delivery.code ?? ""}</td><td>${delivery.attempts ?? ""}</td>
+    <td class="e">${esc(delivery.error || "")}</td></tr>`).join("") : `<tr><td colspan="8" class="sub">nothing sent yet</td></tr>`;
+}
+
+$("addh").onclick = () => { headerRow({ name: "", value: "" }); changed(); };
+$("new").onclick = () => {
+  if (dirty && !confirm("Drop unsaved changes?")) return;
+  edit({ id: null, name: "new webhook", enabled: false, method: "POST", url: "https://", min_gap_s: 1, groups: ["pass", "review"],
+         headers: [{ name: "Content-Type", value: "application/json" }],
+         template: JSON.stringify({ text: "{{summary}}", adv_no: "{{adv_no}}", price: "{{price}}", bucket: "{{bucket}}", link: "{{link}}" }, null, 2) });
+};
+$("save").onclick = async () => {
+  try {
+    const integ = await api("/api/integrations", form());
+    dirty = false; toast("saved"); await load(integ.id);
+  } catch (error) { toast(error.message, true); }
+};
+$("test").onclick = async () => {
+  if (dirty) return toast("save first: Test sends the saved config", true);
+  $("msg").textContent = "sending…";
+  try {
+    const response = await api(`/api/integrations/${current.id}/test`, {});
+    $("msg").innerHTML = response.error ? `<span class="err">${esc(response.code ?? "")} ${esc(response.error)}</span>` : `<span class="ok">HTTP ${response.code}</span>`;
+    deliveries(); load(current.id);
+  } catch (error) { $("msg").innerHTML = `<span class="err">${esc(error.message)}</span>`; }
+};
+$("del").onclick = async () => {
+  if (!confirm(`Delete «${current.name}» and its delivery log?`)) return;
+  await api(`/api/integrations/${current.id}`, undefined, "DELETE");
+  current = null; dirty = false; $("editor").hidden = true; load();
+};
+window.addEventListener("beforeunload", (event) => { if (dirty) { event.preventDefault(); event.returnValue = ""; } });
+setInterval(() => { if (!document.hidden) { deliveries(); api("/api/integrations").then((response) => { list = response.integrations; renderList();
+  $("stat").textContent = `sent ${response.stat.sent} · failed ${response.stat.failed} · in queue ${response.stat.queued} (since start)`; }); } }, 5000);
+load();
+</script>
+</body>
+</html>

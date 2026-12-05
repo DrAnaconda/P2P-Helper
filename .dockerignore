@@ -1,0 +1,9 @@
+.venv
+.git
+data
+cache
+records
+eval
+__pycache__
+*.pyc
+*.tmp

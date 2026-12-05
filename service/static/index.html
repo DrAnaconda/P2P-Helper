@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P2P watch</title>
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --ink: #1b1f24; --muted: #66707a; --line: #dde1e6;
+  --pass: #1a7f37; --review: #9a6700; --business: #5a32a3; --reject: #b42318; --pending: #57606a;
+  --accent: #0b63ce; --flag: #c01048; --promo: #0e7c86; --quote: #f6f8fa;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1216; --panel: #171b21; --ink: #e6e9ed; --muted: #8b949e; --line: #2a3038;
+    --pass: #3fb950; --review: #d29922; --business: #a371f7; --reject: #f85149; --pending: #8b949e;
+    --accent: #4493f8; --flag: #ff4d8d; --promo: #39c5cf; --quote: #1f242c;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  border-radius: 6px; padding: 3px 9px; }
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+input[type=number] { width: 80px; font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--ink); }
+a { color: var(--accent); }
+
+header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line);
+  padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+header h1 { font-size: 15px; margin: 0; white-space: nowrap; }
+#arm { font-weight: 700; padding: 6px 16px; border-width: 2px; }
+#arm.on { background: var(--pass); border-color: var(--pass); color: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 12.5px; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+.chip b { color: var(--ink); font-weight: 600; }
+#conn { width: 9px; height: 9px; border-radius: 50%; background: var(--reject); display: inline-block; }
+#conn.ok { background: var(--pass); }
+#err { color: var(--reject); font-size: 12.5px; width: 100%; display: none; }
+
+.wrap { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 16px; padding: 16px; max-width: 1400px; margin: 0 auto; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } aside { position: static !important; } }
+aside { position: sticky; top: 70px; align-self: start; display: flex; flex-direction: column; gap: 12px; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.box h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0; }
+.row label { color: var(--muted); font-size: 13px; }
+.groups label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.groups .n { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.slist div { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 13px; }
+.slist .left { color: var(--muted); margin-left: auto; font-size: 12px; white-space: nowrap; }
+.slist .empty { color: var(--muted); }
+.hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+
+#feedhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; color: var(--muted); }
+#feed { display: flex; flex-direction: column; gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--pending); border-radius: 10px; padding: 12px 14px; }
+.card.fresh { animation: fresh 2.5s ease-out; }
+@keyframes fresh { from { box-shadow: 0 0 0 3px var(--accent); } to { box-shadow: 0 0 0 0 transparent; } }
+.card.b-pass { border-left-color: var(--pass); } .card.b-review { border-left-color: var(--review); }
+.card.b-business { border-left-color: var(--business); } .card.b-reject { border-left-color: var(--reject); }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.price { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.prev { font-size: 12px; color: var(--muted); }
+.badge { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; border-radius: 4px; padding: 1px 6px; color: #fff; }
+.bg-pass { background: var(--pass); } .bg-review { background: var(--review); } .bg-business { background: var(--business); }
+.bg-reject { background: var(--reject); } .bg-pending { background: var(--pending); }
+.bg-flag { background: var(--flag); } .bg-promo { background: var(--promo); }
+.nick { font-weight: 600; font-size: 15px; }
+.sub { color: var(--muted); font-size: 12.5px; }
+.line { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.pm { display: inline-block; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin-right: 4px; font-size: 12px; }
+.reasons { margin: 8px 0 0; padding-left: 18px; }
+.reasons li { margin: 2px 0; }
+.reasons li.miss { color: var(--review); }
+.score { font-size: 12px; font-weight: 600; border: 1px solid var(--review); color: var(--review); border-radius: 4px; padding: 0 6px; }
+.score.full { border-color: var(--pass); color: var(--pass); }
+.flagline { color: var(--flag); font-weight: 600; margin-top: 6px; }
+.desc { white-space: pre-wrap; background: var(--quote); border-radius: 8px; padding: 10px; margin-top: 8px; font-size: 13.5px; overflow-wrap: anywhere; }
+details { margin-top: 8px; }
+summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 14px; margin-top: 6px; font-size: 13px; }
+.grid div span { color: var(--muted); }
+table.f { border-collapse: collapse; width: 100%; margin-top: 6px; font-size: 13px; }
+table.f td { border-top: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+table.f td:first-child { color: var(--muted); white-space: nowrap; width: 1%; }
+table.f td:nth-child(2) { font-weight: 600; width: 30%; overflow-wrap: anywhere; }
+table.f td:nth-child(3) { width: 55%; overflow-wrap: anywhere; }
+table.f q { color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); align-items: center; }
+.grp { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.grp > span { color: var(--muted); font-size: 12px; margin-right: 2px; }
+.grp button { padding: 2px 7px; font-size: 12.5px; }
+.skip { font-weight: 600; }
+.mute button:hover { border-color: var(--reject); }
+.promo button:hover { border-color: var(--promo); }
+.tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+.tabs button { flex: 1; }
+.tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.sub2 { font-size: 12px; color: var(--muted); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: .05em; }
+.pair { display: flex; gap: 6px; align-items: center; }
+.pair input { width: 100%; }
+.pms { max-height: 150px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+.pms label { display: flex; gap: 6px; align-items: center; font-size: 12.5px; margin: 2px 0; }
+.pms .n { margin-left: auto; color: var(--muted); }
+.fv { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0 6px; }
+.fv button { font-size: 11.5px; padding: 1px 6px; }
+.fv button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.fname { font-size: 12px; color: var(--muted); }
+.notes { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.note { font-size: 13px; border-left: 3px solid var(--line); padding: 2px 8px; }
+.note.contradiction { border-left-color: var(--flag); }
+.note .x { border: none; background: none; color: var(--muted); padding: 0 4px; }
+.noteform { display: none; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+.noteform.open { display: flex; }
+.noteform input[type=text] { flex: 1; min-width: 200px; font: inherit; padding: 3px 6px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--panel); color: var(--ink); }
+select { font: inherit; padding: 2px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
+.team { margin-top: 8px; font-size: 13px; }
+.team .nk { display: inline-block; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin: 1px 2px; font-size: 12px; }
+.hist { font-size: 12.5px; }
+.hist div { border-top: 1px solid var(--line); padding: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#sentinel { text-align: center; color: var(--muted); padding: 20px; }
+.box h2 { display: flex; align-items: center; gap: 6px; }
+.box h2 .fold { margin-left: auto; border: none; background: none; color: var(--muted); padding: 0 2px; font-size: 13px; line-height: 1; }
+.box h2 .fold:hover { color: var(--accent); }
+.box.collapsed > :not(h2) { display: none; }
+.box.collapsed h2 { margin-bottom: 0; }
+.bg-blocked { background: var(--reject); }
+#viewtabs { max-width: 260px; }
+#histbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+#histbar input { flex: 1; min-width: 160px; font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--ink); }
+#history { display: flex; flex-direction: column; gap: 10px; }
+.hrow { border-left-color: var(--line); }
+.hrow.k-blocked { border-left-color: var(--reject); } .hrow.k-muted { border-left-color: var(--muted); }
+.hrow.k-promoted { border-left-color: var(--promo); } .hrow.k-flagged { border-left-color: var(--flag); }
+.hrow .who { font-weight: 600; font-size: 15px; }
+.tl { font-size: 12.5px; margin-top: 4px; }
+.tl div { border-top: 1px solid var(--line); padding: 3px 0; overflow-wrap: anywhere; }
+.tl span.t { color: var(--muted); display: inline-block; min-width: 70px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>P2P watch <span class="sub" id="market">sell USDT → UAH</span></h1>
+  <button id="arm" title="Start / stop all polling">ARM</button>
+  <span id="conn" title="live connection"></span>
+  <div class="chips" id="chips"></div>
+  <a id="buylink" href="buy" style="margin-left:auto">Buy side →</a>
+  <a id="intlink" href="integrations">Integrations →</a>
+  <div id="err"></div>
+</header>
+
+<div class="wrap">
+  <aside>
+    <div class="box" data-box="filters">
+      <h2>Filters</h2>
+      <div class="tabs" id="scopetabs"><button data-scope="normal" class="on">Everyone</button><button data-scope="promoted">Promoted</button></div>
+      <div class="groups" id="groups"></div>
+      <p class="hint">Numbers: passing your other filters / all live ads in the group. pending = description or model answer not in yet.</p>
+      <div class="sub2">My order size, <span class="fiat">UAH</span></div>
+      <div class="pair"><input id="amount_min" type="number" min="0" placeholder="from"><span>–</span><input id="amount_max" type="number" min="0" placeholder="to"></div>
+      <div class="sub2">Price, <span class="fiat">UAH</span></div>
+      <div class="pair"><input id="price_min" type="number" min="0" step="0.01" placeholder="from"><span>–</span><input id="price_max" type="number" min="0" step="0.01" placeholder="to"></div>
+      <div class="sub2">Payment methods <span id="pmall"></span></div>
+      <div class="pms" id="pms"></div>
+      <div class="sub2">What the model read: grades, never hides</div>
+      <div id="fieldf"></div>
+      <p class="hint">Nothing ticked = no filter. Price, order size and methods are checked first: ads outside them are never fetched or read by the model.
+        The model-read values grade instead of hide: PASS = the rules found nothing AND every ticked value matches; an ad missing some becomes REVIEW with a score (e.g. filters 4/5) and what it missed.
+        The Promoted tab is a separate set for promoted sellers.</p>
+    </div>
+    <div class="box" data-box="polling">
+      <h2>Polling</h2>
+      <div class="row"><label for="binance_rps">Binance requests/s (target, max 8)</label><input id="binance_rps" type="number" step="0.1" min="0.05" max="8"></div>
+      <div class="row"><label for="scan_pause_s">Pause between scans, s</label><input id="scan_pause_s" type="number" step="1" min="0"></div>
+      <div class="row"><label for="max_pages">Pages per scan (0 = all)</label><input id="max_pages" type="number" step="1" min="0"></div>
+      <div class="row"><label for="promoted_poll_s">Promoted sellers every, s</label><input id="promoted_poll_s" type="number" step="1" min="1"></div>
+      <div class="row"><label for="profile_refresh_min">Re-read texts every, min</label><input id="profile_refresh_min" type="number" step="1" min="1"></div>
+      <p class="hint">All Binance calls share the one rate. A 429 pauses everything 60 s, then half speed for 10 min; a 418 (ban) disarms.</p>
+    </div>
+    <div class="box" data-box="promoted"><h2>Promoted</h2><div class="slist" id="promoted"></div></div>
+    <div class="box" data-box="muted"><h2>Muted</h2><div class="slist" id="muted"></div></div>
+    <div class="box" data-box="mutedc"><h2>Muted teams (same text)</h2><div class="slist" id="mutedc"></div></div>
+    <div class="box" data-box="blocked"><h2>Blocked</h2><div class="slist" id="blocked"></div>
+      <p class="hint">Every ad of a blocked seller is reject. Block from a card; this list and History unblock.</p></div>
+  </aside>
+
+  <main>
+    <div class="tabs" id="viewtabs"><button data-view="feed" class="on">Feed</button><button data-view="history">History</button></div>
+    <div id="historyview" style="display:none">
+      <div id="histbar"><input id="hq" type="search" placeholder="search nick, note, text…">
+        <select id="hk"><option value="">everyone worked on</option><option value="notes">with notes</option>
+          <option value="muted">muted now</option><option value="promoted">promoted now</option>
+          <option value="blocked">blocked</option><option value="flagged">flagged (bait cases)</option>
+          <option value="team">teams</option></select>
+        <span class="sub" id="hcount"></span></div>
+      <div id="history"></div>
+    </div>
+    <div id="feedview">
+    <div id="feedhead"><span><span id="shown"></span> <span id="hiddenby" class="sub"></span></span><span class="sub">promoted first, then best price</span></div>
+    <div id="feed"></div>
+    <div id="sentinel">loading…</div>
+    </div>
+  </main>
+</div>
+
+<script>
+const TOKEN = new URLSearchParams(location.search).get("token") || "";
+const tq = (u) => u + (u.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(TOKEN);
+if (TOKEN) document.getElementById("intlink").href = tq("integrations");
+if (TOKEN) document.getElementById("buylink").href = tq("buy");
+const GROUPS = ["pass", "review", "business", "reject", "pending"];
+const DUR = [["1h", 3600], ["6h", 21600], ["12h", 43200], ["24h", 86400], ["1w", 604800], ["1mo", 2592000], ["1y", 31536000]];
+const NUM_SETTINGS = ["binance_rps", "scan_pause_s", "max_pages", "promoted_poll_s", "profile_refresh_min"];
+let settings = {}, status = {}, cards = new Map(), feedEnd = false, loading = false, unseen = 0, epoch = 0;
+let scope = "normal", meta = { pay_methods: [], fields: {} }, market = { asset: "USDT", fiat: "UAH" };
+const FILTER_NUMS = ["amount_min", "amount_max", "price_min", "price_max"];
+const FIELD_LABEL = { payments: "payments", third_party_payers: "third party", destination: "destination",
+  receipts: "receipts", seller_account: "seller account", fee: "extra fee" };
+const currentFilter = () => (settings.filters || {})[scope] || { groups: [], pay_methods: [], fields: {} };
+const setFilter = (patch) => api("/api/settings", { filters: { [scope]: patch } }).catch(showErr);
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ago = (t) => { if (!t) return "—"; const s = Math.max(0, Date.now() / 1000 - t);
+  return s < 90 ? Math.round(s) + "s ago" : s < 5400 ? Math.round(s / 60) + "m ago" : s < 172800 ? Math.round(s / 3600) + "h ago" : Math.round(s / 86400) + "d ago"; };
+const left = (t) => { const s = t - Date.now() / 1000; if (s <= 0) return "ending";
+  return s < 3600 ? Math.ceil(s / 60) + "m left" : s < 172800 ? Math.round(s / 3600) + "h left" : Math.round(s / 86400) + "d left"; };
+const mins = (sec) => sec == null ? "—" : (sec / 60).toFixed(1) + " min";
+const pct = (x) => x == null ? "—" : (x * 100).toFixed(1) + "%";
+const num = (x, d = 2) => x == null || x === "" ? "—" : Number(x).toLocaleString("en-US", { maximumFractionDigits: d });
+const cmp = (a, b) => { for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; } return 0; };
+
+async function api(path, body, method) {
+  const opts = method ? { method } : body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const response = await fetch(tq(path), opts);
+  const reply = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(reply.error || reply.detail || response.status);
+  return reply;
+}
+
+// ---------------------------------------------------------------- settings panel
+function renderSettings() {
+  $("arm").textContent = settings.armed ? "ARMED — stop" : "ARM";
+  $("arm").classList.toggle("on", !!settings.armed);
+  for (const key of NUM_SETTINGS) if (document.activeElement !== $(key)) $(key).value = settings[key];
+  const filterSet = currentFilter();
+  for (const key of FILTER_NUMS) if (document.activeElement !== $(key)) $(key).value = filterSet[key] ? filterSet[key] : "";
+  renderGroups(); renderPms(); renderFieldFilters();
+}
+function renderPms() {
+  const filterSet = currentFilter(), on = new Set(filterSet.pay_methods || []);
+  const names = [...meta.pay_methods];
+  for (const method of on) if (!names.some((item) => item.name === method)) names.push({ name: method, ads: 0 });
+  $("pmall").textContent = on.size ? `(${on.size} ticked)` : "(all)";
+  $("pms").innerHTML = names.map((method) => `<label><input type="checkbox" data-pm="${esc(method.name)}" ${on.has(method.name) ? "checked" : ""}>
+    ${esc(method.name)}<span class="n">${method.ads}</span></label>`).join("") || `<span class="sub">none seen yet</span>`;
+}
+function renderFieldFilters() {
+  const filterSet = currentFilter();
+  $("fieldf").innerHTML = Object.entries(meta.fields).map(([field, vals]) => `<div class="fname">${FIELD_LABEL[field] || field}</div>
+    <div class="fv">${vals.map((value) => `<button data-fk="${field}" data-fv="${value}" class="${(filterSet.fields?.[field] || []).includes(value) ? "on" : ""}">${value.replace(/_/g, " ")}</button>`).join("")}</div>`).join("");
+}
+async function loadMeta() {
+  try {
+    meta = await api("/api/meta");
+    if (meta.market) {
+      market = meta.market;
+      $("market").textContent = `sell ${market.asset} → ${market.fiat}`;
+      document.querySelectorAll(".fiat").forEach((label) => { label.textContent = market.fiat; });
+    }
+    renderPms(); renderFieldFilters();
+  } catch (error) { showErr(error); }
+}
+$("scopetabs").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-scope]"); if (!button) return;
+  scope = button.dataset.scope;
+  $("scopetabs").querySelectorAll("button").forEach((tab) => tab.classList.toggle("on", tab === button));
+  renderSettings();
+});
+for (const key of FILTER_NUMS) $(key).addEventListener("change", () => setFilter({ [key]: Number($(key).value) || 0 }));
+$("pms").addEventListener("change", () => setFilter({ pay_methods: [...$("pms").querySelectorAll("input:checked")].map((input) => input.dataset.pm) }));
+$("fieldf").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-fk]"); if (!button) return;
+  const cur = new Set(currentFilter().fields?.[button.dataset.fk] || []);
+  cur.has(button.dataset.fv) ? cur.delete(button.dataset.fv) : cur.add(button.dataset.fv);
+  setFilter({ fields: { [button.dataset.fk]: [...cur] } });
+});
+function renderGroups() {
+  const counts = (status.breakdown || {}).groups || {};
+  $("groups").innerHTML = GROUPS.map((group) => `<label title="passing your other filters / all live ads in this group"><input type="checkbox" data-g="${group}" ${currentFilter().groups?.includes(group) ? "checked" : ""}>
+    <span class="badge bg-${group}">${group}</span><span class="n">${counts[group] ? `${counts[group].shown} / ${counts[group].total}` : 0}</span></label>`).join("");
+}
+$("groups").addEventListener("change", () => {
+  const groups = [...$("groups").querySelectorAll("input:checked")].map((input) => input.dataset.g);
+  setFilter({ groups });
+});
+for (const key of NUM_SETTINGS) $(key).addEventListener("change", () => api("/api/settings", { [key]: Number($(key).value) }).catch(showErr));
+$("arm").onclick = () => api("/api/settings", { armed: !settings.armed }).catch(showErr);
+
+function renderSellers(lists) {
+  const list = (rows, field, undo, label) => rows.length ? rows.map((row) => `<div><span>${esc(row.nick || row.seller_id)}</span>
+    <span class="left">${left(row[field])}</span><button data-undo="${undo}" data-sid="${esc(row.seller_id)}">${label}</button></div>`).join("")
+    : `<div class="empty">none</div>`;
+  $("promoted").innerHTML = list(lists.promoted, "promote_until", "demote", "Demote");
+  $("muted").innerHTML = list(lists.muted, "mute_until", "unmute", "Unmute");
+  $("mutedc").innerHTML = (lists.muted_clusters || []).length ? lists.muted_clusters.map((team) => `<div><span title="${esc(team.sample)}">#${team.cluster_id}
+    ${esc((team.nicks || []).slice(0, 4).join(", "))}${team.nicks.length > 4 ? " +" + (team.nicks.length - 4) : ""}</span>
+    <span class="left">${left(team.until)}</span><button data-undo="unmute_cluster" data-cid="${team.cluster_id}">Unmute</button></div>`).join("")
+    : `<div class="empty">none</div>`;
+  $("blocked").innerHTML = (lists.blocked || []).length ? lists.blocked.map((row) => `<div><span title="${esc(row.mark_reason || "")}">${esc(row.nick || row.seller_id)}</span>
+    <span class="left">${ago(row.mark_at)}</span><button data-undo="unblock" data-sid="${esc(row.seller_id)}">Unblock</button></div>`).join("")
+    : `<div class="empty">none</div>`;
+}
+document.querySelector("aside").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-undo]");
+  if (button) api("/api/action", { kind: button.dataset.undo, seller_id: button.dataset.sid, cluster_id: button.dataset.cid ? Number(button.dataset.cid) : undefined }).catch(showErr);
+});
+
+// ---------------------------------------------------------------- status bar
+function renderStatus() {
+  const stats = status, chips = [];
+  if (stats.scan_page) chips.push(`scanning <b>${stats.scan_page}/${stats.scan_pages}</b>`);
+  else if (stats.last_scan_at) chips.push(`last scan <b>${ago(stats.last_scan_at)}</b> (${stats.last_scan_s}s)`);
+  chips.push(`scans <b>${stats.scans}</b>`);
+  if (stats.scan_cut_at) chips.push(`scan stops at price <b>${stats.scan_cut_at}</b>`);
+  chips.push(`model queue <b>${stats.llm_queue}</b>` + (stats.llm_busy ? ` · reading ${esc(stats.llm_busy)}` : "") +
+          (stats.llm_avg_s ? ` · ${stats.llm_avg_s.toFixed(1)} s/text` : ""));
+  chips.push(`profiles queue <b>${stats.profile_queue}</b>`);
+  chips.push(`binance <b>${stats.rps_measured}</b>/${stats.rps_effective} req/s · ${stats.requests} req`);
+  if (stats.throttled) chips.push(`429s <b>${stats.throttled}</b>`);
+  if (stats.cooldown_s) chips.push(`<b style="color:var(--reject)">cooldown ${stats.cooldown_s}s</b>`);
+  chips.push(`${esc(stats.model)} ${esc(stats.prompt)}`);
+  $("chips").innerHTML = chips.map((chip) => `<span class="chip">${chip}</span>`).join("");
+  const lastError = (stats.errors || []).filter((item) => Date.now() / 1000 - item.at < 600).pop();
+  $("err").style.display = lastError ? "block" : "none";
+  if (lastError) $("err").textContent = `${ago(lastError.at)}: ${lastError.msg}`;
+  if (stats.banned) { $("err").style.display = "block"; $("err").textContent = "Binance answered 418 (IP ban): disarmed."; }
+  renderGroups();
+  const hidden = (stats.breakdown || {}).hidden || {};
+  $("hiddenby").textContent = Object.keys(hidden).length ? "· hidden by: " + Object.entries(hidden).map(([reason, count]) => `${reason} ${count}`).join(", ") : "";
+}
+function showErr(error) { $("err").style.display = "block"; $("err").textContent = "UI: " + error.message; }
+
+// ---------------------------------------------------------------- cards
+const FIELD_ROWS = [["payments", "payments"], ["third party", "third_party_payers"], ["destination", "destination"],
+  ["receipts", "receipts"], ["seller account", "seller_account"], ["stated rate", "stated_rate"], ["extra fee", "fee"], ["demands", "demands_on_seller"]];
+
+function cardHtml(card) {
+  const ad = card.ad, seller = card.seller, stats = seller.stats || {}, fields = card.fields;
+  const price = Number(card.price);
+  const prev = card.prev_price != null && card.prev_price !== price
+    ? `<span class="prev">${card.prev_price < price ? "▲" : "▼"} was ${num(card.prev_price)}</span>` : "";
+  const inFiat = ad.available && price ? Number(ad.available) * price : null;
+  const fieldRows = fields ? FIELD_ROWS.map(([label, field]) => {
+    let value = fields[field];
+    if (field === "payments" && fields.max_payments != null) value += ` (max ${fields.max_payments})`;
+    if (Array.isArray(value)) value = value.length ? value.join("; ") : "none";
+    const evk = { third_party_payers: "third_party", demands_on_seller: "demands" }[field] || field;
+    const evidence = fields[evk + "_evidence"];
+    return `<tr><td>${label}</td><td>${esc(value ?? "—")}</td><td>${evidence ? `<q>${esc(evidence)}</q>` : ""}</td></tr>`;
+  }).join("") : "";
+  const notes = fields?.verifier?.length ? `<div class="sub" style="margin-top:4px">verifier: ${fields.verifier.map(esc).join("; ")}</div>` : "";
+  const durBtns = (kind) => DUR.map(([durationLabel, secs]) => `<button data-act="${kind}" data-secs="${secs}">${durationLabel}</button>`).join("");
+  return `
+  <div class="top">
+    <span class="badge bg-${card.bucket}">${card.bucket}</span>
+    ${card.score != null && card.score_total ? `<span class="score ${card.score === card.score_total ? "full" : ""}" title="your ticked model-read filters this ad matches">filters ${card.score}/${card.score_total}</span>` : ""}
+    <span class="price">${num(price)}</span>${prev}
+    <span class="nick">${esc(ad.advertiser)}</span>
+    ${card.promoted ? `<span class="badge bg-promo">promoted · ${left(seller.promote_until)}</span>` : ""}
+    ${seller.mark === "blocked" ? `<span class="badge bg-blocked">blocked</span>` : seller.flag ? `<span class="badge bg-flag">heavy flag</span>` : ""}
+    ${seller.contradiction || card.cluster?.notes?.some((note) => note.kind === "contradiction") ? `<span class="badge bg-flag">contradiction</span>` : ""}
+    <span class="sub">${esc(ad.user_type || "")}${ad.user_grade != null ? " · grade " + ad.user_grade : ""}</span>
+    <a href="${esc(ad.url)}" target="_blank" rel="noopener noreferrer">open on Binance ↗</a>
+  </div>
+  <div class="line">
+    <span>limits <b>${num(ad.min_fiat, 0)} – ${num(ad.max_fiat, 0)}</b> ${esc(market.fiat)}</span>
+    <span>available <b>${num(ad.available)}</b> ${esc(market.asset)}${inFiat ? ` ≈ ${num(inFiat, 0)} ${esc(market.fiat)}` : ""}</span>
+    <span>pay window ${ad.pay_time_limit_min ?? "—"} min</span>
+  </div>
+  <div class="line">${(ad.pay_methods || []).map((method) => `<span class="pm">${esc(method)}</span>`).join("")}</div>
+  ${card.misses?.length || card.reasons?.length ? `<ul class="reasons">${(card.misses || []).map((miss) => `<li class="miss">misses your filter: ${esc(FIELD_LABEL[miss.field] || miss.field)} is <b>${esc(String(miss.value ?? "not read").replace(/_/g, " "))}</b> (you allow ${esc(miss.allowed.join(", ").replace(/_/g, " "))})</li>`).join("")}${(card.reasons || []).map((reason) => `<li>${esc(reason)}</li>`).join("")}</ul>` : ""}
+  ${seller.flag ? `<div class="flagline">⚠ ${esc(seller.flag)}</div>` : ""}
+  ${notesHtml(card)}
+  <div class="desc">${ad.description == null ? "<i>description not fetched yet</i>" : ad.description ? esc(ad.description) : "<i>no description</i>"}</div>
+  ${ad.auto_reply ? `<details><summary>auto-reply</summary><div class="desc">${esc(ad.auto_reply)}</div></details>` : ""}
+  ${fields ? `<details open><summary>what the model read</summary><table class="f">${fieldRows}</table>${notes}</details>` : ""}
+  <details open><summary>seller</summary><div class="grid">
+    <div><span>registered</span> ${stats.register_days ?? "—"} d</div>
+    <div><span>first order</span> ${stats.first_order_days ?? "—"} d ago</div>
+    <div><span>orders 30d</span> ${stats.orders_30d ?? ad.month_orders ?? "—"} (buy ${stats.buy_orders_30d ?? "—"} / sell ${stats.sell_orders_30d ?? "—"})</div>
+    <div><span>finish 30d</span> ${pct(stats.finish_rate_30d ?? ad.month_finish_rate)}</div>
+    <div><span>positive</span> ${pct(ad.positive_rate)}</div>
+    <div><span>avg pay 30d</span> ${mins(stats.avg_pay_s_30d)}</div>
+    <div><span>avg release 30d</span> ${mins(stats.avg_release_s_30d)}</div>
+    <div><span>orders total</span> ${stats.orders_total ?? "—"} (buy ${stats.buy_orders_total ?? "—"} / sell ${stats.sell_orders_total ?? "—"})</div>
+    <div><span>counterparties</span> ${stats.counterparties ?? "—"}</div>
+    <div><span>KYC</span> ${esc(stats.kyc_status ?? "—")}${stats.email_verified ? " · email" : ""}${stats.mobile_bound ? " · phone" : ""}</div>
+    <div><span>last active</span> ${stats.last_active ? ago(Date.parse(stats.last_active) / 1000) : "—"}</div>
+    <div><span>ads listed</span> ${stats.other_ads ?? "—"}</div>
+    ${stats.company_account ? `<div><span>company</span> ${esc(stats.company_name || "yes")}</div>` : ""}
+    <div><span>stats read</span> ${ago(seller.profile_at)}</div>
+  </div>
+  ${seller.cases?.length ? `<div class="sub" style="margin-top:6px">cases: ${seller.cases.map((item) => `${esc(item.date)} ${esc(item.reason)}`).join(" · ")}</div>` : ""}
+  </details>
+  ${teamHtml(card)}
+  <details><summary>ad details</summary><div class="grid">
+    <div><span>buyer reg. days min</span> ${ad.buyer_reg_days_min ?? "—"}</div>
+    <div><span>buyer KYC</span> ${ad.buyer_kyc_required ?? "—"}</div>
+    <div><span>extra KYC</span> ${ad.taker_additional_kyc ? "yes" : "no"}</div>
+    <div><span>safe payment</span> ${ad.is_safe_payment ? "yes" : "no"}</div>
+    <div><span>created</span> ${esc(ad.created ?? "—")}</div>
+    <div><span>updated</span> ${esc(ad.updated ?? "—")}</div>
+    <div><span>first seen</span> ${ago(card.first_seen)}</div>
+    <div><span>text read</span> ${ago(card.text_at)}</div>
+    <div><span>adv no</span> ${esc(card.adv_no)}</div>
+    ${ad.tags?.length ? `<div><span>tags</span> ${ad.tags.map(esc).join(", ")}</div>` : ""}
+  </div></details>
+  <div class="actions">
+    <button class="skip" data-act="skip">Skip</button>
+    <div class="grp mute"><span>Mute seller</span>${durBtns("mute")}</div>
+    <div class="grp promo"><span>Promote</span>${durBtns("promote")}</div>
+    ${card.promoted ? `<button data-act="demote">Demote</button>` : ""}
+    <button data-note="1">Note…</button>
+    ${seller.mark === "blocked" ? `<button data-act="unblock">Unblock</button>` : `<button data-act="block" title="every ad of this seller becomes reject">Block…</button>`}
+  </div>
+  <div class="noteform">
+    <select class="ntarget"><option value="seller">this seller</option>${card.cluster ? `<option value="cluster">whole team (text #${card.cluster.id})</option>` : ""}</select>
+    <select class="nkind"><option value="note">note</option><option value="contradiction">contradiction (sinks in feed)</option></select>
+    <input type="text" class="ntext" placeholder="e.g. says receipts, never sends them">
+    <button data-savenote="1">Save</button>
+  </div>`;
+}
+function notesHtml(card) {
+  const all = [...(card.seller.notes || []).map((note) => ({ ...note, on: "seller" })), ...(card.cluster?.notes || []).map((note) => ({ ...note, on: "team" }))];
+  if (!all.length) return "";
+  return `<div class="notes">${all.map((note) => `<div class="note ${note.kind}"><b>${note.kind === "contradiction" ? "contradiction" : "note"}</b>
+    <span class="sub">(${note.on}, ${ago(note.at)})</span> ${esc(note.text)}<button class="x" data-delnote="${note.id}" title="delete">×</button></div>`).join("")}</div>`;
+}
+function teamHtml(card) {
+  const team = card.cluster;
+  if (!team) return "";
+  const others = team.sellers || [];
+  const durs = DUR.map(([durationLabel, secs]) => `<button data-act="mute_cluster" data-secs="${secs}">${durationLabel}</button>`).join("");
+  return `<details ${others.length ? "open" : ""}><summary>team / text #${team.id}: ${others.length ? `<b>${others.length} other seller${others.length > 1 ? "s" : ""} use this text</b>` : "no one else uses this text"} · ${team.texts} version${team.texts > 1 ? "s" : ""} · this seller used ${team.seller_texts} text${team.seller_texts > 1 ? "s" : ""}</summary>
+    <div class="team">${others.map((other) => `<span class="nk">${esc(other.nick || other.id)}</span>`).join("")}
+    ${team.mute_until ? `<div class="sub">team muted, ${left(team.mute_until)}</div>` : ""}
+    <div class="grp mute" style="margin-top:6px"><span>Mute team</span>${durs}</div>
+    <details class="histbox"><summary>texts this seller has used</summary><div class="hist">loading…</div></details></div></details>`;
+}
+
+function place(card, fresh, fromPage) {
+  const old = cards.get(card.adv_no);
+  const openState = old ? [...old.el.querySelectorAll("details")].map((details) => details.open) : null;
+  const draft = old && old.el.querySelector(".noteform.open") ? old.el.querySelector(".ntext").value : null;
+  if (old) old.el.remove();
+  const el = document.createElement("div");
+  el.className = `card b-${card.bucket}` + (fresh && !old ? " fresh" : "");
+  el.dataset.adv = card.adv_no;
+  el.innerHTML = cardHtml(card);
+  if (openState) el.querySelectorAll("details").forEach((details, index) => { if (index < openState.length && !details.classList.contains("histbox")) details.open = openState[index]; });
+  if (draft !== null) { el.querySelector(".noteform").classList.add("open"); el.querySelector(".ntext").value = draft; }
+  // keep feed order; a card that sorts after everything loaded waits for the scroll to bring it
+  let before = null;
+  for (const el2 of $("feed").children) { if (cmp(cards.get(el2.dataset.adv).card.key, card.key) > 0) { before = el2; break; } }
+  if (!fromPage && !before && !feedEnd && cards.size - (old ? 1 : 0) > 0) { cards.delete(card.adv_no); updateShown(); return; }
+  $("feed").insertBefore(el, before);
+  cards.set(card.adv_no, { card: card, el });
+  if (fresh && !old && document.hidden) { unseen++; document.title = `(${unseen}) P2P watch`; }
+  updateShown();
+}
+function drop(adv) { const entry = cards.get(adv); if (entry) { entry.el.remove(); cards.delete(adv); updateShown(); } }
+function updateShown() { $("shown").textContent = `${cards.size} card${cards.size === 1 ? "" : "s"}${feedEnd ? "" : " loaded, more below"}`; }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { unseen = 0; document.title = "P2P watch"; } });
+
+$("feed").addEventListener("toggle", async (event) => {
+  const details = event.target;
+  if (!details.classList?.contains("histbox") || !details.open || details.dataset.loaded) return;
+  details.dataset.loaded = "1";
+  const card = cards.get(details.closest(".card").dataset.adv).card;
+  try {
+    const rows = await api("/api/seller_texts?seller_id=" + encodeURIComponent(card.seller.id));
+    details.querySelector(".hist").innerHTML = rows.map((row) => `<div><span class="sub">#${row.cluster_id} · first ${ago(row.first_seen)} · last ${ago(row.last_seen)}</span>\n${esc(row.text)}</div>`).join("") || "none";
+  } catch (err) { showErr(err); }
+}, true);
+$("feed").addEventListener("click", async (event) => {
+  const cardElement = event.target.closest(".card");
+  if (!cardElement) return;
+  const adv = cardElement.dataset.adv;
+  if (event.target.closest("button[data-note]")) { cardElement.querySelector(".noteform").classList.toggle("open"); cardElement.querySelector(".ntext").focus(); return; }
+  if (event.target.closest("button[data-savenote]")) {
+    const text = cardElement.querySelector(".ntext").value.trim();
+    if (!text) return;
+    api("/api/note", { adv_no: adv, target: cardElement.querySelector(".ntarget").value, kind: cardElement.querySelector(".nkind").value, text })
+      .then(() => { const el = cards.get(adv)?.el; if (el) { el.querySelector(".ntext").value = ""; el.querySelector(".noteform").classList.remove("open"); } })
+      .catch(showErr);
+    return;
+  }
+  const del = event.target.closest("button[data-delnote]");
+  if (del) { if (confirm("Delete this note?")) api("/api/note/" + del.dataset.delnote, null, "DELETE").catch(showErr); return; }
+  const button = event.target.closest("button[data-act]");
+  if (!button) return;
+  const card = cards.get(adv).card, kind = button.dataset.act;
+  const body = { kind, adv_no: adv, seller_id: card.seller.id };
+  if (button.dataset.secs) body.secs = Number(button.dataset.secs);
+  if (kind === "block") {
+    const why = prompt(`Block ${card.ad.advertiser}? Every ad of theirs becomes reject.\nReason (optional):`, "");
+    if (why === null) return;
+    body.reason = why;
+  }
+  button.disabled = true;
+  try {
+    await api("/api/action", body);
+    if (kind === "skip") drop(adv);
+    if (kind === "mute") for (const [otherAdv, entry] of [...cards]) if (entry.card.seller.id === card.seller.id) drop(otherAdv);
+    if (kind === "mute_cluster") for (const [otherAdv, entry] of [...cards]) if (entry.card.cluster?.id === card.cluster?.id) drop(otherAdv);
+  } catch (err) { showErr(err); button.disabled = false; }
+});
+
+async function loadMore() {
+  if (loading || feedEnd) return;
+  loading = true;
+  const myEpoch = epoch;
+  const last = [...$("feed").children].pop();
+  const after = last ? JSON.stringify(cards.get(last.dataset.adv).card.key) : "";
+  try {
+    const response = await api("/api/feed?limit=30" + (after ? "&after=" + encodeURIComponent(after) : ""));
+    if (myEpoch !== epoch) return;  // a reset happened while this page was in flight
+    feedEnd = response.end;
+    for (const card of response.cards) if (!cards.has(card.adv_no)) place(card, false, true);
+  } catch (err) { showErr(err); }
+  finally {
+    loading = false;
+    $("sentinel").textContent = feedEnd ? (cards.size ? "end of the column" : "nothing to review yet") : "loading…";
+    updateShown();
+    if (!feedEnd && isVisible($("sentinel"))) setTimeout(loadMore, 0);
+  }
+}
+const isVisible = (el) => el.getBoundingClientRect().top < innerHeight + 400;
+new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) loadMore(); }, { rootMargin: "400px" }).observe($("sentinel"));
+function resetFeed() { epoch++; cards.clear(); $("feed").innerHTML = ""; feedEnd = false; loading = false; loadMore(); }
+
+// ---------------------------------------------------------------- collapsible sidebar boxes
+// Per-viewer convenience only, so localStorage (wrapped: it may throw or come back empty).
+const FOLD_KEY = "p2p.folded";
+let folded = new Set();
+try { folded = new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || "[]")); } catch (error) { /* private window */ }
+for (const box of document.querySelectorAll(".box[data-box]")) {
+  const heading = box.querySelector("h2"), button = document.createElement("button");
+  button.className = "fold";
+  const sync = () => { const collapsed = box.classList.contains("collapsed"); button.textContent = collapsed ? "▼" : "▲"; button.title = collapsed ? "expand" : "collapse"; };
+  box.classList.toggle("collapsed", folded.has(box.dataset.box));
+  sync();
+  button.onclick = () => {
+    box.classList.toggle("collapsed");
+    box.classList.contains("collapsed") ? folded.add(box.dataset.box) : folded.delete(box.dataset.box);
+    try { localStorage.setItem(FOLD_KEY, JSON.stringify([...folded])); } catch (error) { /* not kept, still works */ }
+    sync();
+  };
+  heading.appendChild(button);
+}
+
+// ---------------------------------------------------------------- history tab
+let view = "feed", hist = [], histTimer = null;
+$("viewtabs").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-view]"); if (!button) return;
+  view = button.dataset.view;
+  $("viewtabs").querySelectorAll("button").forEach((tab) => tab.classList.toggle("on", tab === button));
+  $("feedview").style.display = view === "feed" ? "" : "none";
+  $("historyview").style.display = view === "history" ? "" : "none";
+  if (view === "history") loadHistory();
+});
+function histSoon() { if (view !== "history") return; clearTimeout(histTimer); histTimer = setTimeout(loadHistory, 400); }
+async function loadHistory() {
+  try { hist = await api("/api/history"); renderHistory(); } catch (error) { showErr(error); }
+}
+const durLabel = (secs) => { const duration = DUR.find(([, seconds]) => seconds === Number(secs)); return duration ? duration[0] : secs ? Math.round(secs / 3600) + "h" : ""; };
+function evLabel(event) {
+  const detail = event.detail || "";
+  return ({
+    mute: `muted ${durLabel(detail)}`, promote: `promoted ${durLabel(detail)}`, unmute: "unmuted", demote: "demoted",
+    skip: "skipped an ad", block: `blocked${detail ? ": " + detail : ""}`, unblock: "unblocked",
+    note: detail, note_deleted: "deleted a note", mute_expired: "mute ended", promote_expired: "promotion ended",
+    mute_cluster: `team muted ${durLabel(detail)}`, unmute_cluster: "team unmuted", cluster_mute_expired: "team mute ended",
+  })[event.action] ?? `${event.action} ${detail}`;
+}
+function histKind(item) {
+  return item.mark === "blocked" ? "blocked" : item.mute_until ? "muted" : item.promote_until ? "promoted" : item.mark === "flagged" ? "flagged" : "";
+}
+function histMatch(item, query, kind) {
+  if (kind === "team" && item.type !== "team") return false;
+  if (kind === "notes" && !item.notes.length) return false;
+  if (["muted", "promoted", "blocked", "flagged"].includes(kind)) {
+    if (kind === "muted" ? !item.mute_until : kind === "promoted" ? !item.promote_until : item.mark !== kind) return false;
+  }
+  if (!query) return true;
+  const hay = [item.nick, item.seller_id, item.sample, ...(item.nicks || []), ...item.notes.map((note) => note.text), item.mark_reason,
+    ...item.events.map((event) => event.detail)].join("\n").toLowerCase();
+  return hay.includes(query);
+}
+function renderHistory() {
+  const query = $("hq").value.trim().toLowerCase(), kind = $("hk").value;
+  const rows = hist.filter((item) => histMatch(item, query, kind));
+  $("hcount").textContent = `${rows.length} of ${hist.length}`;
+  // a live refresh must not eat an open timeline or a half-typed note
+  const keep = new Map([...$("history").querySelectorAll(".hrow")].map((row) => [row.dataset.type + row.dataset.id, {
+    tl: row.querySelector("details")?.open, form: row.querySelector(".noteform.open") ? row.querySelector(".ntext").value : null }]));
+  $("history").innerHTML = rows.map(histHtml).join("") || `<div class="sub" style="padding:20px;text-align:center">nothing here</div>`;
+  for (const row of $("history").querySelectorAll(".hrow")) {
+    const kind = keep.get(row.dataset.type + row.dataset.id); if (!kind) continue;
+    if (kind.tl && row.querySelector("details")) row.querySelector("details").open = true;
+    if (kind.form !== null) { row.querySelector(".noteform").classList.add("open"); row.querySelector(".ntext").value = kind.form; }
+  }
+}
+function histHtml(item) {
+  const team = item.type === "team", kind = histKind(item);
+  const chips = [
+    item.mark === "blocked" ? `<span class="badge bg-blocked">blocked</span>` : item.mark === "flagged" ? `<span class="badge bg-flag">flagged · ${item.cases.length} case${item.cases.length === 1 ? "" : "s"}</span>` : "",
+    item.mute_until ? `<span class="badge bg-pending">${team ? "team " : ""}muted · ${left(item.mute_until)}</span>` : "",
+    item.promote_until ? `<span class="badge bg-promo">promoted · ${left(item.promote_until)}</span>` : "",
+    item.notes.some((note) => note.kind === "contradiction") ? `<span class="badge bg-flag">contradiction</span>` : "",
+  ].join(" ");
+  const who = team ? `team / text #${item.cluster_id}` : esc(item.nick || item.seller_id);
+  const live = team ? `${item.nicks.length} seller${item.nicks.length === 1 ? "" : "s"}` :
+    item.live_ads ? `${item.live_ads} live ad${item.live_ads === 1 ? "" : "s"}, best ${num(item.best_price)}` : "no live ads";
+  const links = team ? "" : `${item.url ? `<a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">ad ↗</a>` : ""}
+    <a href="https://p2p.binance.com/en/advertiserDetail?advertiserNo=${encodeURIComponent(item.seller_id)}" target="_blank" rel="noopener noreferrer">profile ↗</a>`;
+  const notes = item.notes.length ? `<div class="notes">${item.notes.map((note) => `<div class="note ${note.kind}"><b>${note.kind}</b>
+    <span class="sub">(${ago(note.at)})</span> ${esc(note.text)}<button class="x" data-delnote="${note.id}" title="delete">×</button></div>`).join("")}</div>` : "";
+  const cases = item.cases?.length ? `<div class="sub" style="margin-top:6px">cases: ${item.cases.map((caseItem) => `${esc(caseItem.date)} ${esc(caseItem.reason)}`).join(" · ")}</div>` : "";
+  const btns = [
+    team ? "" : item.mark === "blocked" ? `<button data-hact="unblock">Unblock</button>` : `<button data-hact="block">Block…</button>`,
+    item.mute_until ? `<button data-hact="${team ? "unmute_cluster" : "unmute"}">Unmute</button>` : "",
+    item.promote_until ? `<button data-hact="demote">Demote</button>` : "",
+    `<button data-hnote="1">Note…</button>`,
+  ].join("");
+  return `<div class="card hrow k-${kind}" data-type="${item.type}" data-id="${esc(team ? item.cluster_id : item.seller_id)}">
+    <div class="top"><span class="who">${who}</span>${chips}<span class="sub">${live}</span>${links}
+      <span class="sub" style="margin-left:auto">last ${ago(item.last_at)}</span></div>
+    ${team ? `<div class="team">${item.nicks.map((note) => `<span class="nk">${esc(note)}</span>`).join("")}</div>
+      ${item.sample ? `<div class="desc" style="max-height:6em;overflow:hidden">${esc(item.sample)}</div>` : ""}` : ""}
+    ${item.mark_reason ? `<div class="sub" style="margin-top:4px">block reason: ${esc(item.mark_reason)}</div>` : ""}
+    ${notes}${cases}
+    ${item.events.length ? `<details><summary>timeline (${item.events.length})</summary><div class="tl">${item.events.map((event) =>
+      `<div><span class="t">${ago(event.at)}</span> ${esc(evLabel(event))}</div>`).join("")}</div></details>` : ""}
+    <div class="actions">${btns}</div>
+    <div class="noteform">
+      <select class="nkind"><option value="note">note</option><option value="contradiction">contradiction (sinks in feed)</option></select>
+      <input type="text" class="ntext" placeholder="note on ${team ? "this team" : "this seller"}">
+      <button data-hsave="1">Save</button>
+    </div>
+  </div>`;
+}
+$("hq").addEventListener("input", renderHistory);
+$("hk").addEventListener("change", renderHistory);
+$("history").addEventListener("click", async (event) => {
+  const row = event.target.closest(".hrow"); if (!row) return;
+  const team = row.dataset.type === "team", id = row.dataset.id;
+  const who = team ? { cluster_id: Number(id) } : { seller_id: id };
+  try {
+    if (event.target.closest("button[data-hnote]")) { row.querySelector(".noteform").classList.toggle("open"); row.querySelector(".ntext").focus(); return; }
+    if (event.target.closest("button[data-hsave]")) {
+      const text = row.querySelector(".ntext").value.trim(); if (!text) return;
+      await api("/api/note", { ...who, target: team ? "cluster" : "seller", kind: row.querySelector(".nkind").value, text });
+      row.querySelector(".ntext").value = ""; row.querySelector(".noteform").classList.remove("open");
+      return;
+    }
+    const del = event.target.closest("button[data-delnote]");
+    if (del) { if (confirm("Delete this note?")) await api("/api/note/" + del.dataset.delnote, null, "DELETE"); return; }
+    const button = event.target.closest("button[data-hact]"); if (!button) return;
+    const body = { kind: button.dataset.hact, ...who };
+    if (body.kind === "block") {
+      const why = prompt("Block this seller? Every ad of theirs becomes reject.\nReason (optional):", "");
+      if (why === null) return;
+      body.reason = why;
+    }
+    button.disabled = true;
+    await api("/api/action", body);
+  } catch (err) { showErr(err); }
+});
+
+// ---------------------------------------------------------------- live connection
+function connect() {
+  const socket = new WebSocket(tq((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws"));
+  let ping;
+  socket.onopen = () => { $("conn").classList.add("ok"); ping = setInterval(() => socket.send("ping"), 25000); resetFeed(); };
+  socket.onclose = () => { $("conn").classList.remove("ok"); clearInterval(ping); setTimeout(connect, 2000); };
+  socket.onmessage = (messageEvent) => {
+    const message = JSON.parse(messageEvent.data);
+    if (message.type === "hello") { settings = message.settings; status = message.status; renderSettings(); renderStatus(); renderSellers(message.sellers); }
+    else if (message.type === "status") { status = message.status; renderStatus(); }
+    else if (message.type === "settings") { settings = message.settings; renderSettings(); }
+    else if (message.type === "sellers") renderSellers(message.sellers);
+    else if (message.type === "history") histSoon();
+    else if (message.type === "card") place(message.card, true);
+    else if (message.type === "remove") drop(message.adv_no);
+    else if (message.type === "reset") resetFeed();
+  };
+}
+connect();
+loadMeta();
+setInterval(loadMeta, 60000);
+setInterval(() => { if (Object.keys(status).length) renderStatus(); }, 15000);
+</script>
+</body>
+</html>
